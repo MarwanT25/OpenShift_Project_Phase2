@@ -1,0 +1,10 @@
+FROM docker.io/library/mysql:8.0
+
+COPY init.sql /docker-entrypoint-initdb.d/01-init.sql
+
+ENV MYSQL_DATABASE=package_tracker \
+    MYSQL_USER_FILE=/run/secrets/db_user \
+    MYSQL_PASSWORD_FILE=/run/secrets/db_password \
+    MYSQL_ROOT_PASSWORD_FILE=/run/secrets/db_password
+
+EXPOSE 3306
