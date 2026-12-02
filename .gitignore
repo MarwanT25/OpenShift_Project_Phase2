@@ -1,0 +1,16 @@
+.env
+*.env
+*.tmp
+
+# Go build outputs
+*.exe
+backend/server
+
+# Angular / Node
+node_modules/
+frontend/dist/
+frontend/.angular/
+
+# OS & editor files
+.DS_Store
+Thumbs.db
