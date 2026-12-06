@@ -14,3 +14,14 @@ frontend/.angular/
 # OS & editor files
 .DS_Store
 Thumbs.db
+# Local secrets and credentials
+.env
+.env.*
+!.env.example
+secrets/*.txt
+*.secret
+*.pem
+*.key
+
+# Local credential files
+credentials/

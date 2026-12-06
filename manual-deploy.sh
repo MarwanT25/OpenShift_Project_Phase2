@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-USER_NAME=marwantarek25
+USER_NAME=amrkarem66
 PROJECT=package-tracker
 
 podman network create app-net || true

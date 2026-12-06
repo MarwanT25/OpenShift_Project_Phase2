@@ -1,0 +1,82 @@
+
+services:
+  db:
+    image: docker.io/amrkarem66/package-tracker-db:1.0
+    build:
+      context: ./database
+      dockerfile: Containerfile
+    container_name: db
+    environment:
+      MYSQL_DATABASE: package_tracker
+      MYSQL_USER_FILE: /run/secrets/db_user
+      MYSQL_PASSWORD_FILE: /run/secrets/db_password
+      MYSQL_ROOT_PASSWORD_FILE: /run/secrets/db_password
+    secrets:
+      - db_user
+      - db_password
+    volumes:
+      - db-data:/var/lib/mysql
+    networks:
+      - app-net
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "--silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    restart: unless-stopped
+
+  backend:
+    image: docker.io/amrkarem66/package-tracker-backend:1.0
+    build:
+      context: ./backend
+      dockerfile: Containerfile
+    container_name: backend
+    environment:
+      PORT: "8000"
+      GIN_MODE: release
+      DB_HOST: db
+      DB_PORT: "3306"
+      DB_NAME: package_tracker
+    secrets:
+      - db_user
+      - db_password
+      - jwt_secret
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - app-net
+    ports:
+      - "8000:8000"
+    restart: unless-stopped
+
+  frontend:
+    image: docker.io/amrkarem66/package-tracker-frontend:1.0
+    build:
+      context: ./frontend
+      dockerfile: Containerfile
+    container_name: frontend
+    depends_on:
+      - backend
+    networks:
+      - app-net
+    ports:
+      - "8080:8080"
+    restart: unless-stopped
+
+networks:
+  app-net:
+    name: app-net
+
+volumes:
+  db-data:
+    name: db-data
+
+secrets:
+  db_user:
+    external: true
+  db_password:
+    external: true
+  jwt_secret:
+    external: true
