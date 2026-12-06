@@ -3,6 +3,8 @@ package database
 import (
 	"database/sql"
 	"fmt"
+	"log"
+	"time"
 
 	_ "github.com/go-sql-driver/mysql"
 	"package-tracker/config"
@@ -15,8 +17,14 @@ func Connect(c config.Config) (*sql.DB, error) {
 	if err != nil {
 		return nil, err
 	}
-	if err := db.Ping(); err != nil {
-		return nil, err
+	// Retry so the backend survives starting before MySQL is ready.
+	const attempts = 60
+	for i := 1; i <= attempts; i++ {
+		if err = db.Ping(); err == nil {
+			return db, nil
+		}
+		log.Printf("DB not ready (attempt %d/%d): %v", i, attempts, err)
+		time.Sleep(2 * time.Second)
 	}
-	return db, nil
+	return nil, err
 }
