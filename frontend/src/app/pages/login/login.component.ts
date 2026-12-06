@@ -1,4 +1,4 @@
-import { Component, inject } from '@angular/core';
+import { Component, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../core/auth.service';
@@ -13,7 +13,7 @@ import { AuthService } from '../../core/auth.service';
         <h1>Login</h1>
 
         @if (registered) { <p class="success-box">Account created. Please log in.</p> }
-        @if (error) { <p class="error-box">{{ error }}</p> }
+        @if (error()) { <p class="error-box">{{ error() }}</p> }
 
         <label>Email
           <input type="email" formControlName="email" />
@@ -25,8 +25,8 @@ import { AuthService } from '../../core/auth.service';
         </label>
         @if (invalid('password')) { <small class="error">Password is required</small> }
 
-        <button type="submit" [disabled]="loading">
-          {{ loading ? 'Logging in...' : 'Login' }}
+        <button type="submit" [disabled]="loading()">
+          {{ loading() ? 'Logging in...' : 'Login' }}
         </button>
 
         <p class="switch">No account? <a routerLink="/register">Register</a></p>
@@ -40,8 +40,8 @@ export class LoginComponent {
   private router = inject(Router);
   private route = inject(ActivatedRoute);
 
-  loading = false;
-  error = '';
+  loading = signal(false);
+  error = signal('');
   registered = this.route.snapshot.queryParamMap.has('registered');
 
   form = this.fb.nonNullable.group({
@@ -55,21 +55,22 @@ export class LoginComponent {
   }
 
   submit() {
-    this.error = '';
+    this.error.set('');
     if (this.form.invalid) {
       this.form.markAllAsTouched();
       return;
     }
-    this.loading = true;
+    this.loading.set(true);
     const { email, password } = this.form.getRawValue();
     this.auth.login(email, password).subscribe({
       next: () => this.router.navigate(['/dashboard']),
       error: (err) => {
-        this.loading = false;
-        this.error =
+        this.loading.set(false);
+        this.error.set(
           err.status === 0
             ? 'Cannot reach the server. Is the backend running?'
-            : err.error?.error ?? 'Something went wrong';
+            : err.error?.error ?? 'Something went wrong'
+        );
       },
     });
   }
