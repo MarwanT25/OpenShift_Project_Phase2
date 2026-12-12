@@ -1,0 +1,50 @@
+
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mysql
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: mysql
+  template:
+    metadata:
+      labels:
+        app: mysql
+    spec:
+      containers:
+        - name: mysql
+          image: docker.io/amrkarem66/package-tracker-db:1.0
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 3306
+          env:
+            - name: MYSQL_DATABASE
+              value: package_tracker
+            - name: MYSQL_USER_FILE
+              value: /etc/mysql-secrets/db_user
+            - name: MYSQL_PASSWORD_FILE
+              value: /etc/mysql-secrets/db_password
+            - name: MYSQL_ROOT_PASSWORD_FILE
+              value: /etc/mysql-secrets/mysql_root_password
+          volumeMounts:
+            - name: mysql-storage
+              mountPath: /var/lib/mysql
+            - name: mysql-secrets
+              mountPath: /etc/mysql-secrets
+              readOnly: true
+      volumes:
+        - name: mysql-storage
+          persistentVolumeClaim:
+            claimName: mysql-pvc
+        - name: mysql-secrets
+          secret:
+            secretName: package-tracker-secrets
+            items:
+              - key: db-user
+                path: db_user
+              - key: db-password
+                path: db_password
+              - key: mysql-root-password
+                path: mysql_root_password
