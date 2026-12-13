@@ -1,0 +1,159 @@
+apiVersion: tekton.dev/v1
+kind: Pipeline
+metadata:
+  name: package-tracker-pipeline
+  labels:
+    app: package-tracker
+spec:
+  description: >-
+    Clones the Package Tracker repository, builds the Go backend and Angular
+    frontend images with Buildah into the OpenShift internal registry, and
+    deploys all three tiers (MySQL, Backend, Frontend + Route) to OpenShift.
+  params:
+    - name: git-url
+      type: string
+      default: https://github.com/MarwanT25/OpenShift_Project_Phase2.git
+      description: Git repository URL to clone.
+    - name: git-revision
+      type: string
+      default: main
+      description: Git branch, tag, or commit SHA to build.
+    - name: image-tag
+      type: string
+      default: latest
+      description: Tag applied to images pushed to the internal OpenShift registry.
+  workspaces:
+    - name: shared-workspace
+      description: Shared PVC workspace for cloned source code and OpenShift manifests.
+  tasks:
+    - name: fetch-repository
+      taskRef:
+        resolver: cluster
+        params:
+          - name: kind
+            value: task
+          - name: name
+            value: git-clone
+          - name: namespace
+            value: openshift-pipelines
+      workspaces:
+        - name: output
+          workspace: shared-workspace
+      params:
+        - name: url
+          value: $(params.git-url)
+        - name: revision
+          value: $(params.git-revision)
+        - name: deleteExisting
+          value: "true"
+
+    - name: build-backend
+      runAfter:
+        - fetch-repository
+      taskRef:
+        resolver: cluster
+        params:
+          - name: kind
+            value: task
+          - name: name
+            value: buildah
+          - name: namespace
+            value: openshift-pipelines
+      workspaces:
+        - name: source
+          workspace: shared-workspace
+      params:
+        - name: IMAGE
+          value: image-registry.openshift-image-registry.svc:5000/$(context.pipelineRun.namespace)/package-tracker-backend:$(params.image-tag)
+        - name: DOCKERFILE
+          value: ./backend/Containerfile
+        - name: CONTEXT
+          value: ./backend
+        - name: TLSVERIFY
+          value: "false"
+        - name: FORMAT
+          value: oci
+
+    - name: build-frontend
+      runAfter:
+        - build-backend
+      taskRef:
+        resolver: cluster
+        params:
+          - name: kind
+            value: task
+          - name: name
+            value: buildah
+          - name: namespace
+            value: openshift-pipelines
+      workspaces:
+        - name: source
+          workspace: shared-workspace
+      params:
+        - name: IMAGE
+          value: image-registry.openshift-image-registry.svc:5000/$(context.pipelineRun.namespace)/package-tracker-frontend:$(params.image-tag)
+        - name: DOCKERFILE
+          value: ./frontend/Containerfile
+        - name: CONTEXT
+          value: ./frontend
+        - name: TLSVERIFY
+          value: "false"
+        - name: FORMAT
+          value: oci
+
+    - name: deploy-app
+      runAfter:
+        - build-frontend
+      taskRef:
+        resolver: cluster
+        params:
+          - name: kind
+            value: task
+          - name: name
+            value: openshift-client
+          - name: namespace
+            value: openshift-pipelines
+      workspaces:
+        - name: manifest-dir
+          workspace: shared-workspace
+      params:
+        - name: SCRIPT
+          value: |
+            set -euo pipefail
+
+            NS="$(oc project -q)"
+            BACKEND_IMG="image-registry.openshift-image-registry.svc:5000/${NS}/package-tracker-backend:$(params.image-tag)"
+            FRONTEND_IMG="image-registry.openshift-image-registry.svc:5000/${NS}/package-tracker-frontend:$(params.image-tag)"
+
+            echo "---> Target OpenShift project: ${NS}"
+            if ! oc get secret package-tracker-secrets >/dev/null 2>&1; then
+              echo "ERROR: Secret 'package-tracker-secrets' does not exist in project '${NS}'."
+              echo "Create it first with: oc create secret generic package-tracker-secrets --from-literal=db-user=tracker --from-literal=db-password=... --from-literal=mysql-root-password=... --from-literal=jwt-secret=..."
+              exit 1
+            fi
+
+            echo "---> Applying MySQL, Backend, and Frontend manifests..."
+            oc apply -f openshift/mysql/mysql-pvc.yaml
+            oc apply -f openshift/mysql/mysql-service.yaml
+            oc apply -f openshift/mysql/mysql-deployment.yaml
+            oc apply -f openshift/backend/
+            oc apply -f openshift/frontend/
+
+            echo "---> Clearing any S2I image triggers so Pipeline images take precedence..."
+            oc set triggers deployment/backend --remove-all || true
+            oc set triggers deployment/frontend --remove-all || true
+
+            echo "---> Pointing Deployments to pipeline-built images..."
+            oc set image deployment/backend backend="${BACKEND_IMG}"
+            oc set image deployment/frontend frontend="${FRONTEND_IMG}"
+            oc patch deployment/backend -p '{"spec":{"template":{"spec":{"containers":[{"name":"backend","imagePullPolicy":"Always"}]}}}}'
+            oc patch deployment/frontend -p '{"spec":{"template":{"spec":{"containers":[{"name":"frontend","imagePullPolicy":"Always"}]}}}}'
+            oc rollout restart deployment/backend deployment/frontend
+
+            echo "---> Waiting for rollouts to become ready..."
+            oc rollout status deployment/mysql --timeout=180s
+            oc rollout status deployment/backend --timeout=180s
+            oc rollout status deployment/frontend --timeout=180s
+
+            echo "---> Deployment complete! Public application URL:"
+            echo "https://$(oc get route frontend -o jsonpath='{.spec.host}')"

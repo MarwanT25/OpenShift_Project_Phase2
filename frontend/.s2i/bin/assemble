@@ -1,0 +1,21 @@
+#!/bin/bash
+set -euo pipefail
+
+echo "---> Node / npm versions:"
+node -v
+npm -v
+
+echo "---> Copying frontend source into /opt/app-root/src..."
+cp -Rf /tmp/src/. /opt/app-root/src/
+cd /opt/app-root/src
+
+echo "---> Installing dependencies (including Angular CLI devDependencies)..."
+export NODE_ENV=development
+export NG_CLI_ANALYTICS=false
+npm ci
+
+echo "---> Building Angular production bundle..."
+npm run build
+chmod -R a+rX /opt/app-root/src/dist/frontend/browser
+
+echo "---> Frontend S2I builder complete."

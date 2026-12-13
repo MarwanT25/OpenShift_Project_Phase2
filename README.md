@@ -1,4 +1,6 @@
-# Package Tracker — Phase 2 (Podman)
+# Package Tracker — Phase 2 (Podman) & Phase 3 (OpenShift)
+
+> **Phase 3 (OpenShift Deployment, S2I & OpenShift Pipeline):** See [`openshift/README.md`](./openshift/README.md) for the Phase 3 YAML manifests, `oc` CLI instructions, Source-to-Image (S2I) setup, and OpenShift Pipeline (Tekton) setup.
 
 ## 1. Project Overview
 

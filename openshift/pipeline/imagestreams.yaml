@@ -1,0 +1,21 @@
+apiVersion: image.openshift.io/v1
+kind: ImageStream
+metadata:
+  name: package-tracker-backend
+  labels:
+    app: backend
+    build-method: pipeline
+spec:
+  lookupPolicy:
+    local: true
+---
+apiVersion: image.openshift.io/v1
+kind: ImageStream
+metadata:
+  name: package-tracker-frontend
+  labels:
+    app: frontend
+    build-method: pipeline
+spec:
+  lookupPolicy:
+    local: true

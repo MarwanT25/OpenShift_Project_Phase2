@@ -1,0 +1,22 @@
+#!/bin/bash
+set -euo pipefail
+
+echo "---> Copying backend source into /opt/app-root/src..."
+cp -Rf /tmp/src/. /opt/app-root/src/
+cd /opt/app-root/src
+
+echo "---> Building Go backend binary..."
+export GOTOOLCHAIN=auto
+export GOPROXY="${GOPROXY:-https://proxy.golang.org,direct}"
+export CGO_ENABLED=0
+export GOCACHE=/tmp/go-build-cache
+export GOMODCACHE=/tmp/go-mod-cache
+
+go mod download
+go build -trimpath -ldflags="-s -w" -o /opt/app-root/gobinary .
+chmod 755 /opt/app-root/gobinary
+
+echo "---> Cleaning temporary Go caches..."
+rm -rf /tmp/go-build-cache /tmp/go-mod-cache
+
+echo "---> Backend S2I build complete."

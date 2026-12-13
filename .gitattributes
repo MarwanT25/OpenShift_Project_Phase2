@@ -1,0 +1,4 @@
+*.sh text eol=lf
+**/.s2i/bin/* text eol=lf
+backend/.s2i/bin/* text eol=lf
+frontend/.s2i/bin/* text eol=lf

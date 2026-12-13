@@ -1,0 +1,35 @@
+apiVersion: build.openshift.io/v1
+kind: BuildConfig
+metadata:
+  name: frontend-builder
+  labels:
+    app: frontend
+    build-method: s2i
+spec:
+  runPolicy: Serial
+  source:
+    type: Git
+    git:
+      uri: https://github.com/MarwanT25/OpenShift_Project_Phase2.git
+      ref: main
+    contextDir: frontend
+  strategy:
+    type: Source
+    sourceStrategy:
+      from:
+        kind: ImageStreamTag
+        namespace: openshift
+        name: nodejs:latest
+      env:
+        - name: NODE_ENV
+          value: development
+        - name: NG_CLI_ANALYTICS
+          value: "false"
+  output:
+    to:
+      kind: ImageStreamTag
+      name: frontend-builder:latest
+  triggers:
+    - type: ConfigChange
+    - type: ImageChange
+      imageChange: {}

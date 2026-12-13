@@ -1,0 +1,39 @@
+apiVersion: build.openshift.io/v1
+kind: BuildConfig
+metadata:
+  name: frontend-s2i
+  labels:
+    app: frontend
+    build-method: s2i
+spec:
+  runPolicy: Serial
+  source:
+    type: Git
+    git:
+      uri: https://github.com/MarwanT25/OpenShift_Project_Phase2.git
+      ref: main
+    contextDir: openshift/s2i/frontend-nginx
+    images:
+      - from:
+          kind: ImageStreamTag
+          name: frontend-builder:latest
+        paths:
+          - sourcePath: /opt/app-root/src/dist/frontend/browser/.
+            destinationDir: .
+  strategy:
+    type: Source
+    sourceStrategy:
+      from:
+        kind: ImageStreamTag
+        namespace: openshift
+        name: nginx:latest
+  output:
+    to:
+      kind: ImageStreamTag
+      name: frontend-s2i:latest
+  triggers:
+    - type: ImageChange
+      imageChange:
+        from:
+          kind: ImageStreamTag
+          name: frontend-builder:latest

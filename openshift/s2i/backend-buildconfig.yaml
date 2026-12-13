@@ -1,0 +1,35 @@
+apiVersion: build.openshift.io/v1
+kind: BuildConfig
+metadata:
+  name: backend-s2i
+  labels:
+    app: backend
+    build-method: s2i
+spec:
+  runPolicy: Serial
+  source:
+    type: Git
+    git:
+      uri: https://github.com/MarwanT25/OpenShift_Project_Phase2.git
+      ref: main
+    contextDir: backend
+  strategy:
+    type: Source
+    sourceStrategy:
+      from:
+        kind: ImageStreamTag
+        namespace: openshift
+        name: golang:latest
+      env:
+        - name: GOTOOLCHAIN
+          value: auto
+        - name: GOPROXY
+          value: https://proxy.golang.org,direct
+  output:
+    to:
+      kind: ImageStreamTag
+      name: backend-s2i:latest
+  triggers:
+    - type: ConfigChange
+    - type: ImageChange
+      imageChange: {}
